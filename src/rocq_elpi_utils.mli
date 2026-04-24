@@ -87,6 +87,8 @@ val option_default : (unit -> 'a) -> 'a option -> 'a
 
 val coq_version_parser : string -> int * int * int
 
+val call_pure_tactic : 'a Proofview.tactic -> 'a
+
 val mp2path: Names.ModPath.t -> string list
 val gr2path: Names.GlobRef.t -> string list
 

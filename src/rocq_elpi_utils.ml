@@ -829,6 +829,19 @@ let mp2path x =
   in
   mp2sl x
 
+let call_pure_tactic tac =
+  let env = Global.env () in
+  let sigma = Evd.from_env env in
+  let _, pf = Proofview.init sigma [] in
+  let r, _, _, _, _ = Proofview.apply ~name:(Names.Id.of_string "elpi") ~poly:PolyFlags.default (Global.env ()) tac pf in
+  r
+
+[%%if coq = "9.3"]
+let gr2path gr =
+  let open Ltac2_plugin.Tac2api in
+  let full_path = call_pure_tactic (Ltac2.Env.path gr) in
+  CList.map Names.Id.to_string (CList.drop_last full_path)
+[%%else]
 let gr2path gr =
   let open Names in
   match gr with
@@ -836,6 +849,7 @@ let gr2path gr =
   | Names.GlobRef.ConstRef c -> mp2path @@ Constant.modpath c
   | Names.GlobRef.IndRef (i, _) -> mp2path @@ MutInd.modpath i
   | Names.GlobRef.ConstructRef ((i, _), j) -> mp2path @@ MutInd.modpath i
+[%%endif]
 
 let eta_contract env sigma t =
   let unzip l t = EConstr.it_mkLambda t l in

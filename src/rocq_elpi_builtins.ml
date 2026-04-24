@@ -44,6 +44,10 @@ open Names
 open Rocq_elpi_utils
 open Rocq_elpi_HOAS
 
+[%%if coq = "9.3"]
+open Ltac2_plugin.Tac2api
+[%%endif]
+
 let string_of_ppcmds options pp =
   let b = Buffer.create 512 in
   let fmt = Format.formatter_of_buffer b in
@@ -943,6 +947,13 @@ let _if_keep_acc x state f =
        let state, x = f state in
        state, Some x
 
+[%%if coq = "9.3"]
+let gr2id state gr =
+  let open Ltac2_plugin.Tac2api in
+  let open Rocq_elpi_utils in
+  let full_path = call_pure_tactic (Ltac2.Env.path gr) in
+  Id.to_string (CList.last full_path)
+[%%else]
 let gr2id state gr =
   let open GlobRef in
   match gr with
@@ -960,6 +971,7 @@ let gr2id state gr =
       let env = get_global_env state in
       let { mind_packets } = Environ.lookup_mind i env in
       (Id.to_string (mind_packets.(k).mind_consnames.(j-1)))
+[%%endif]
 
 let ppbox = let open Conv in let open Pp in let open API.AlgebraicData in declare {
   ty = TyName "coq.pp.box";
@@ -1937,6 +1949,17 @@ let next_name_away_with_default_using_types _ _ id na names ty =
 let next_name_away_with_default_using_types = Namegen.next_name_away_with_default_using_types
 [%%endif]
 
+
+[%%if coq = "9.3"]
+let fresh_id id avoid =
+  let open Ltac2 in
+  let free = Id.Set.fold Fresh.Free.add avoid Fresh.Free.empty in
+  Fresh.fresh free id
+[%%else]
+let fresh_id id avoid =
+  Namegen.next_ident_away id avoid
+[%%endif]
+
 [%%if coq = "9.0" ]
 let univ_binder_compat_820 a b = a
 [%%else]
@@ -1961,6 +1984,12 @@ let mis_is_recursive { Declarations.mind_recargs } =
   Rtree.is_infinite Declareops.eq_recarg mind_recargs
 [%%else]
 let mis_is_recursive = Inductiveops.mis_is_recursive
+[%%endif]
+
+[%%if coq = "9.3"]
+let current_modpath = Ltac2.Module.current_module
+[%%else]
+let current_modpath = Global.current_modpath
 [%%endif]
 
 let coq_rest_builtins =
@@ -2414,7 +2443,7 @@ Supported attributes:
   MLCode(Pred("coq.env.current-path",
     Out(list B.string, "Path",
     Read(unit_ctx, "lists the current module path")),
-  (fun _ ~depth _ _ state -> !: (mp2path (Global.current_modpath ())))),
+  (fun _ ~depth _ _ state -> !: (mp2path (current_modpath ())))),
   DocAbove);
 
   Rocq_elpi_builtins_synterp.current_section_path;
@@ -4431,7 +4460,7 @@ Supported attributes:
      let id = match id with Unspec -> "x" | Given x -> x in
      let id =
        match ty with
-       | Unspec -> Namegen.next_ident_away (Names.Id.of_string_soft id) proof_context.names
+       | Unspec -> fresh_id (Names.Id.of_string_soft id) proof_context.names
        | Given ty ->
          let env = proof_context.env in
          let sigma = get_sigma state in
